@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Eye, EyeOff, Cpu, Zap, Globe, Brain, Network, Bot } from 'lucide-react';
+import { X, Eye, EyeOff, Cpu, Zap, Globe, Brain, Network, Bot, Sparkles } from 'lucide-react';
 import { AppSettings } from '../types';
 import {
   fetchDeepSeekModels,
@@ -13,12 +13,14 @@ import {
 interface SettingsPanelProps {
   settings: AppSettings;
   onSettingsChange: (settings: AppSettings) => void;
+  onClearConversation: () => void;
   onClose: () => void;
 }
 
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   settings,
   onSettingsChange,
+  onClearConversation,
   onClose
 }) => {
   const [showLocalAdvancedEndpoint, setShowLocalAdvancedEndpoint] = useState(false);
@@ -84,8 +86,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       setProviderStatus(prev => ({
         ...prev,
         [provider]: models.length > 0
-          ? `Detected ${models.length} model${models.length === 1 ? '' : 's'}.`
-          : 'Connection successful, but no models were returned.',
+          ? `Modelli rilevati: ${models.length}.`
+          : 'Connessione riuscita, ma nessun modello disponibile.',
       }));
       setTempSettings(prev => ({
         ...prev,
@@ -99,7 +101,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       setProviderModels(prev => ({ ...prev, [provider]: [] }));
       setProviderStatus(prev => ({
         ...prev,
-        [provider]: error instanceof Error ? error.message : 'Unable to detect models.',
+        [provider]: error instanceof Error ? error.message : 'Impossibile rilevare i modelli.',
       }));
     } finally {
       setProviderLoading(prev => ({ ...prev, [provider]: false }));
@@ -112,7 +114,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       const models = await fetchOllamaModels(tempSettings.localAdvanced.baseUrl);
       setOllamaModels(models);
       if (models.length > 0) {
-        setOllamaStatus(`Connection successful. Detected ${models.length} Ollama model${models.length === 1 ? '' : 's'}.`);
+        setOllamaStatus(`Connessione riuscita. Modelli Ollama rilevati: ${models.length}.`);
         setTempSettings(prev => ({
           ...prev,
           localAdvanced: {
@@ -122,11 +124,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           },
         }));
       } else {
-        setOllamaStatus('Connection successful, but no installed Ollama models were found.');
+        setOllamaStatus('Connessione riuscita, ma nessun modello Ollama installato.');
       }
     } catch (error) {
       setOllamaModels([]);
-      setOllamaStatus(error instanceof Error ? error.message : 'Unable to reach Ollama.');
+      setOllamaStatus(error instanceof Error ? error.message : 'Impossibile raggiungere Ollama.');
     } finally {
       setIsLoadingOllamaModels(false);
     }
@@ -144,7 +146,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
         setOllamaModels(models);
         if (models.length > 0) {
-          setOllamaStatus(`Detected ${models.length} Ollama model${models.length === 1 ? '' : 's'}.`);
+          setOllamaStatus(`Modelli Ollama rilevati: ${models.length}.`);
           setTempSettings(prev => ({
             ...prev,
             localAdvanced: {
@@ -154,12 +156,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             },
           }));
         } else {
-          setOllamaStatus('Ollama is reachable, but no installed models were found.');
+          setOllamaStatus('Ollama è raggiungibile, ma nessun modello è installato.');
         }
       } catch (error) {
         if (!cancelled) {
           setOllamaModels([]);
-          setOllamaStatus(error instanceof Error ? error.message : 'Unable to reach Ollama.');
+          setOllamaStatus(error instanceof Error ? error.message : 'Impossibile raggiungere Ollama.');
         }
       } finally {
         if (!cancelled) {
@@ -195,7 +197,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     placeholder: string
   ) => (
     <div>
-      <label className="block text-sm font-medium mb-2">API URL Endpoint</label>
+      <label className="block text-sm font-medium mb-2">Indirizzo API</label>
       <div className="relative">
         <input
           type={showValue ? 'text' : 'password'}
@@ -224,9 +226,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         disabled={tempSettings.aiProvider !== provider || providerLoading[provider]}
         className="w-full bg-jarvis-blue/20 hover:bg-jarvis-blue/30 disabled:opacity-50 disabled:cursor-not-allowed text-white py-2 rounded-lg transition-colors"
       >
-        {providerLoading[provider] ? 'Detecting Models...' : 'Detect Models'}
+        {providerLoading[provider] ? 'Rilevamento in corso...' : 'Rileva modelli'}
       </button>
-      <p className={`mt-2 text-xs ${providerStatus[provider].includes('Detected') ? 'text-green-300' : 'text-yellow-300'}`}>
+      <p className={`mt-2 text-xs ${providerStatus[provider].includes('rilevati') ? 'text-green-300' : 'text-yellow-300'}`}>
         {providerStatus[provider]}
       </p>
     </div>
@@ -236,7 +238,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-jarvis-gray rounded-lg w-full max-w-md max-h-[90vh] overflow-y-auto">
         <div className="sticky top-0 bg-jarvis-gray border-b border-jarvis-blue/30 p-4 flex items-center justify-between">
-          <h3 className="text-lg font-bold text-jarvis-blue">AI Settings</h3>
+          <h3 className="text-lg font-bold text-jarvis-blue">Impostazioni IA</h3>
           <button
             onClick={onClose}
             className="p-2 rounded-full hover:bg-jarvis-blue/20 transition-colors"
@@ -248,11 +250,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         <div className="p-4 space-y-6">
           {/* AI Provider Selection */}
           <div>
-            <label className="block text-sm font-medium mb-3">AI Provider</label>
+            <label className="block text-sm font-medium mb-3">Provider IA</label>
             <div className="space-y-2">
               {[
-              { value: 'local', label: 'Local (Basic)', icon: Cpu },
-              { value: 'localAdvanced', label: 'Local (Advance)', icon: Cpu },
+              { value: 'netlify', label: 'IA integrata (senza chiave)', icon: Sparkles },
+              { value: 'local', label: 'Locale (base)', icon: Cpu },
+              { value: 'localAdvanced', label: 'Locale (avanzato)', icon: Cpu },
               { value: 'openai', label: 'OpenAI GPT', icon: Zap },
               { value: 'deepseek', label: 'DeepSeek', icon: Globe },
               { value: 'google', label: 'Google AI (Gemini)', icon: Brain },
@@ -284,7 +287,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           {/* NVIDIA Configuration */}
           <div className={`space-y-4 p-4 rounded-lg border ${tempSettings.aiProvider === 'nvidia' ? 'border-jarvis-blue/50 bg-jarvis-blue/5' : 'border-gray-600 opacity-50'}`}>
             <div className="flex items-center justify-between">
-              <h4 className="font-medium text-jarvis-blue">NVIDIA Configuration</h4>
+              <h4 className="font-medium text-jarvis-blue">Configurazione NVIDIA</h4>
               <label className="flex items-center space-x-2">
                 <input
                   type="checkbox"
@@ -293,12 +296,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   disabled={tempSettings.aiProvider !== 'nvidia'}
                   className="text-jarvis-blue focus:ring-jarvis-blue"
                 />
-                <span className="text-sm">Enabled</span>
+                <span className="text-sm">Attivo</span>
               </label>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">API Key</label>
+              <label className="block text-sm font-medium mb-2">Chiave API</label>
               <div className="relative">
                 <input
                   type={showNvidiaKey ? 'text' : 'password'}
@@ -321,7 +324,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             {renderBaseUrlField('nvidia', showNvidiaBaseUrl, setShowNvidiaBaseUrl, 'https://integrate.api.nvidia.com/v1')}
 
             <div>
-              <label className="block text-sm font-medium mb-2">Model</label>
+              <label className="block text-sm font-medium mb-2">Modello</label>
               {providerModels.nvidia.length > 0 ? (
                 <select
                   value={tempSettings.nvidia.model}
@@ -353,7 +356,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           {/* Local Advanced Configuration */}
           <div className={`space-y-4 p-4 rounded-lg border ${tempSettings.aiProvider === 'localAdvanced' ? 'border-jarvis-blue/50 bg-jarvis-blue/5' : 'border-gray-600 opacity-50'}`}>
             <div className="flex items-center justify-between">
-              <h4 className="font-medium text-jarvis-blue">Local (Advance) Configuration</h4>
+              <h4 className="font-medium text-jarvis-blue">Configurazione Locale (avanzato)</h4>
               <label className="flex items-center space-x-2">
                 <input
                   type="checkbox"
@@ -362,12 +365,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   disabled={tempSettings.aiProvider !== 'localAdvanced'}
                   className="text-jarvis-blue focus:ring-jarvis-blue"
                 />
-                <span className="text-sm">Enabled</span>
+                <span className="text-sm">Attivo</span>
               </label>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">Ollama Endpoint</label>
+              <label className="block text-sm font-medium mb-2">Indirizzo Ollama</label>
               <div className="relative">
                 <input
                   type={showLocalAdvancedEndpoint ? 'text' : 'password'}
@@ -391,12 +394,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 disabled={tempSettings.aiProvider !== 'localAdvanced' || isLoadingOllamaModels}
                 className="mt-3 w-full bg-jarvis-blue/20 hover:bg-jarvis-blue/30 disabled:opacity-50 disabled:cursor-not-allowed text-white py-2 rounded-lg transition-colors"
               >
-                {isLoadingOllamaModels ? 'Testing Connection...' : 'Test Ollama Connection'}
+                {isLoadingOllamaModels ? 'Verifica in corso...' : 'Verifica connessione Ollama'}
               </button>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">Model</label>
+              <label className="block text-sm font-medium mb-2">Modello</label>
               {ollamaModels.length > 0 ? (
                 <select
                   value={tempSettings.localAdvanced.model}
@@ -421,13 +424,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 />
               )}
               <p className="mt-2 text-xs text-gray-400">
-                Enter any installed Ollama model name, for example `llama3.2`, `qwen2.5-coder`, or `mistral`.
+                Inserisca il nome di un modello Ollama installato, ad esempio `llama3.2`, `qwen2.5-coder` o `mistral`.
               </p>
               <p className="mt-2 text-xs text-yellow-300">
-                For safety, only localhost Ollama endpoints are allowed.
+                Per sicurezza sono ammessi solo indirizzi Ollama su localhost.
               </p>
-              <p className={`mt-2 text-xs ${ollamaStatus.includes('Detected') ? 'text-green-300' : 'text-yellow-300'}`}>
-                {isLoadingOllamaModels ? 'Detecting local Ollama models...' : ollamaStatus}
+              <p className={`mt-2 text-xs ${ollamaStatus.includes('rilevati') ? 'text-green-300' : 'text-yellow-300'}`}>
+                {isLoadingOllamaModels ? 'Rilevamento dei modelli Ollama locali...' : ollamaStatus}
               </p>
             </div>
           </div>
@@ -435,7 +438,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           {/* OpenAI Configuration */}
           <div className={`space-y-4 p-4 rounded-lg border ${tempSettings.aiProvider === 'openai' ? 'border-jarvis-blue/50 bg-jarvis-blue/5' : 'border-gray-600 opacity-50'}`}>
             <div className="flex items-center justify-between">
-              <h4 className="font-medium text-jarvis-blue">OpenAI Configuration</h4>
+              <h4 className="font-medium text-jarvis-blue">Configurazione OpenAI</h4>
               <label className="flex items-center space-x-2">
                 <input
                   type="checkbox"
@@ -444,12 +447,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   disabled={tempSettings.aiProvider !== 'openai'}
                   className="text-jarvis-blue focus:ring-jarvis-blue"
                 />
-                <span className="text-sm">Enabled</span>
+                <span className="text-sm">Attivo</span>
               </label>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">API Key</label>
+              <label className="block text-sm font-medium mb-2">Chiave API</label>
               <div className="relative">
                 <input
                   type={showOpenAIKey ? 'text' : 'password'}
@@ -472,7 +475,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             {renderBaseUrlField('openai', showOpenAIBaseUrl, setShowOpenAIBaseUrl, 'https://api.openai.com/v1')}
 
             <div>
-              <label className="block text-sm font-medium mb-2">Model</label>
+              <label className="block text-sm font-medium mb-2">Modello</label>
               {providerModels.openai.length > 0 ? (
                 <select
                   value={tempSettings.openai.model}
@@ -506,7 +509,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           {/* DeepSeek Configuration */}
           <div className={`space-y-4 p-4 rounded-lg border ${tempSettings.aiProvider === 'deepseek' ? 'border-jarvis-blue/50 bg-jarvis-blue/5' : 'border-gray-600 opacity-50'}`}>
             <div className="flex items-center justify-between">
-              <h4 className="font-medium text-jarvis-blue">DeepSeek Configuration</h4>
+              <h4 className="font-medium text-jarvis-blue">Configurazione DeepSeek</h4>
               <label className="flex items-center space-x-2">
                 <input
                   type="checkbox"
@@ -514,12 +517,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   onChange={(e) => updateProvider('deepseek', 'enabled', e.target.checked)}
                   className="text-jarvis-blue focus:ring-jarvis-blue"
                 />
-                <span className="text-sm">Enabled</span>
+                <span className="text-sm">Attivo</span>
               </label>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">API Key</label>
+              <label className="block text-sm font-medium mb-2">Chiave API</label>
               <div className="relative">
                 <input
                   type={showDeepSeekKey ? 'text' : 'password'}
@@ -541,7 +544,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             {renderBaseUrlField('deepseek', showDeepSeekBaseUrl, setShowDeepSeekBaseUrl, 'https://api.deepseek.com/v1')}
 
             <div>
-              <label className="block text-sm font-medium mb-2">Model</label>
+              <label className="block text-sm font-medium mb-2">Modello</label>
               {providerModels.deepseek.length > 0 ? (
                 <select
                   value={tempSettings.deepseek.model}
@@ -572,7 +575,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           {/* Google AI Configuration */}
           <div className={`space-y-4 p-4 rounded-lg border ${tempSettings.aiProvider === 'google' ? 'border-jarvis-blue/50 bg-jarvis-blue/5' : 'border-gray-600 opacity-50'}`}>
             <div className="flex items-center justify-between">
-              <h4 className="font-medium text-jarvis-blue">Google AI Configuration</h4>
+              <h4 className="font-medium text-jarvis-blue">Configurazione Google AI</h4>
               <label className="flex items-center space-x-2">
                 <input
                   type="checkbox"
@@ -581,12 +584,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   disabled={tempSettings.aiProvider !== 'google'}
                   className="text-jarvis-blue focus:ring-jarvis-blue"
                 />
-                <span className="text-sm">Enabled</span>
+                <span className="text-sm">Attivo</span>
               </label>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">API Key</label>
+              <label className="block text-sm font-medium mb-2">Chiave API</label>
               <div className="relative">
                 <input
                   type={showGoogleKey ? 'text' : 'password'}
@@ -609,7 +612,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             {renderBaseUrlField('google', showGoogleBaseUrl, setShowGoogleBaseUrl, 'https://generativelanguage.googleapis.com/v1beta')}
 
             <div>
-              <label className="block text-sm font-medium mb-2">Model</label>
+              <label className="block text-sm font-medium mb-2">Modello</label>
               {providerModels.google.length > 0 ? (
                 <select
                   value={tempSettings.google.model}
@@ -642,7 +645,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           {/* OpenRouter Configuration */}
           <div className={`space-y-4 p-4 rounded-lg border ${tempSettings.aiProvider === 'openrouter' ? 'border-jarvis-blue/50 bg-jarvis-blue/5' : 'border-gray-600 opacity-50'}`}>
             <div className="flex items-center justify-between">
-              <h4 className="font-medium text-jarvis-blue">OpenRouter Configuration</h4>
+              <h4 className="font-medium text-jarvis-blue">Configurazione OpenRouter</h4>
               <label className="flex items-center space-x-2">
                 <input
                   type="checkbox"
@@ -651,12 +654,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   disabled={tempSettings.aiProvider !== 'openrouter'}
                   className="text-jarvis-blue focus:ring-jarvis-blue"
                 />
-                <span className="text-sm">Enabled</span>
+                <span className="text-sm">Attivo</span>
               </label>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">API Key</label>
+              <label className="block text-sm font-medium mb-2">Chiave API</label>
               <div className="relative">
                 <input
                   type={showOpenRouterKey ? 'text' : 'password'}
@@ -679,7 +682,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             {renderBaseUrlField('openrouter', showOpenRouterBaseUrl, setShowOpenRouterBaseUrl, 'https://openrouter.ai/api/v1')}
 
             <div>
-              <label className="block text-sm font-medium mb-2">Model</label>
+              <label className="block text-sm font-medium mb-2">Modello</label>
               {providerModels.openrouter.length > 0 ? (
                 <select
                   value={tempSettings.openrouter.model}
@@ -720,9 +723,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
           {/* Audio Settings */}
           <div className="space-y-4 p-4 rounded-lg border border-jarvis-blue/30">
-            <h4 className="font-medium text-jarvis-blue">Audio Settings</h4>
+            <h4 className="font-medium text-jarvis-blue">Audio</h4>
             <div className="flex items-center justify-between">
-              <span>Voice Output</span>
+              <span>Risposta vocale</span>
               <button
                 onClick={() => setTempSettings(prev => ({ ...prev, audioEnabled: !prev.audioEnabled }))}
                 className={`w-12 h-6 rounded-full transition-colors ${
@@ -737,15 +740,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             <div>
               <button
                 onClick={() => {
-                  // Clear conversation history
-                  if (window.confirm('Clear conversation history? This will reset the AI\'s memory of your current conversation.')) {
-                    // This would need to be passed as a prop or handled differently
-                    // For now, we'll just show the confirmation
+                  if (window.confirm('Cancellare la conversazione? Jarvis ne perderà la memoria.')) {
+                    onClearConversation();
+                    onClose();
                   }
                 }}
                 className="w-full text-left p-3 rounded-lg hover:bg-jarvis-blue/20 transition-colors flex items-center space-x-3"
               >
-                <span>Clear Chat History</span>
+                <span>Cancella conversazione</span>
               </button>
             </div>
           </div>
@@ -753,7 +755,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           {/* API Usage Notice */}
           <div className="p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
             <p className="text-sm text-yellow-200">
-              <strong>Note:</strong> API usage may incur costs. Please check your provider's pricing before enabling.
+              <strong>Nota:</strong> l'IA integrata consuma i crediti del piano Netlify. Gli altri provider applicano le proprie tariffe.
             </p>
           </div>
         </div>
@@ -763,13 +765,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             onClick={onClose}
             className="flex-1 bg-gray-600 hover:bg-gray-700 text-white py-2 rounded-lg font-medium transition-colors"
           >
-            Cancel
+            Annulla
           </button>
           <button
             onClick={handleSave}
             className="flex-1 bg-jarvis-blue hover:bg-jarvis-blue/80 text-black py-2 rounded-lg font-medium transition-colors"
           >
-            Save Settings
+            Salva
           </button>
         </div>
       </div>

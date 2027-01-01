@@ -10,9 +10,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
       manifest: {
+        lang: 'it',
         name: 'Jarvis AI Assistant',
         short_name: 'Jarvis',
-        description: 'Your personal AI assistant with voice capabilities',
+        description: 'Il Suo assistente IA personale, con voce in italiano',
         theme_color: '#00d4ff',
         background_color: '#0a0a0a',
         display: 'standalone',
