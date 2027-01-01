@@ -8,12 +8,13 @@ A sophisticated AI assistant mobile app inspired by Iron Man's JARVIS, featuring
 
 ### 🎙️ **Voice Interaction**
 - **Speech Recognition**: Tap to speak and interact naturally
-- **Text-to-Speech**: Jarvis responds with a sophisticated British accent
+- **Text-to-Speech**: Jarvis replies in Italian, reading out plain text and skipping code blocks
 - **Auto-send**: Voice input automatically processes your requests
 - **Voice Visualizer**: Real-time audio feedback during conversations
 
 ### 🤖 **AI Integration**
-- **Multiple AI Providers**: Choose between Local (Basic), Local (Advance), OpenAI GPT, DeepSeek, Google AI, OpenRouter, or NVIDIA NIM
+- **Built-in AI (default)**: Works without an API key through Netlify AI Gateway; usage is billed to the Netlify plan's credits
+- **Multiple AI Providers**: Or choose between Local (Basic), Local (Advance), OpenAI GPT, DeepSeek, Google AI, OpenRouter, or NVIDIA NIM
 - **Ollama Integration**: Connect to a local Ollama instance through `Local (Advance)`
 - **Automatic Ollama Detection**: Detect local Ollama models from the settings panel
 - **Test Ollama Connection**: Validate the local Ollama endpoint before saving settings
@@ -46,7 +47,7 @@ A sophisticated AI assistant mobile app inspired by Iron Man's JARVIS, featuring
 - **Context Awareness**: Intelligent replies based on conversation history
 - **Time & Date**: Current time and date information
 - **Connection Awareness**: Local responses can react to online/offline status
-- **Professional Personality**: British assistant personality like the original JARVIS
+- **Professional Personality**: Italian-speaking JARVIS with dry British humour, defined in `src/services/jarvisPersona.ts`
 
 ## 🚀 Quick Start
 
@@ -80,6 +81,9 @@ A sophisticated AI assistant mobile app inspired by Iron Man's JARVIS, featuring
    ```
 
 ### 🔑 API Configuration
+
+#### Built-in AI (default):
+No key needed. Requests go to the Netlify Function `netlify/functions/chat.mts`, and Netlify supplies the credentials at runtime. To run it locally use `netlify dev` instead of `npm run dev`.
 
 #### Local (Advance) / Ollama Setup:
 1. Install and run [Ollama](https://ollama.com/)
@@ -238,7 +242,7 @@ Type any message in the input field and press Enter or tap the send button.
 
 ### Audio Settings
 - **Voice Output Toggle**: Enable/disable text-to-speech
-- **British Accent**: Automatic selection of British voice
+- **Italian Voice**: Automatic selection of an Italian voice when the device has one
 - **Speech Tuning**: Speech rate, pitch, and volume are fixed in code
 
 ### PWA Settings

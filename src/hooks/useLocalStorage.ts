@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { AppSettings } from '../types';
 
 function stripSensitiveSettings(settings: AppSettings): AppSettings {
@@ -37,8 +37,12 @@ function mergeWithDefaults(stored: any, defaults: AppSettings): AppSettings {
     return defaults;
   }
 
+  // Before version 2 'local' was just the default: move it to the built-in AI once
+  const isLegacyDefault = !stored.version && stored.aiProvider === 'local';
+
   return {
-    aiProvider: stored.aiProvider || defaults.aiProvider,
+    version: defaults.version,
+    aiProvider: isLegacyDefault ? defaults.aiProvider : stored.aiProvider || defaults.aiProvider,
     audioEnabled: stored.audioEnabled ?? defaults.audioEnabled,
     localAdvanced: {
       name: stored.localAdvanced?.name || defaults.localAdvanced.name,

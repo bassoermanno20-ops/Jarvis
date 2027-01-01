@@ -14,8 +14,9 @@ export interface AIProvider {
 }
 
 export interface AppSettings {
+  version: number;
   audioEnabled: boolean;
-  aiProvider: 'local' | 'localAdvanced' | 'openai' | 'deepseek' | 'google' | 'openrouter' | 'nvidia';
+  aiProvider: 'netlify' | 'local' | 'localAdvanced' | 'openai' | 'deepseek' | 'google' | 'openrouter' | 'nvidia';
   localAdvanced: AIProvider;
   openai: AIProvider;
   deepseek: AIProvider;

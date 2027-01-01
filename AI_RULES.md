@@ -32,9 +32,10 @@
 - Avoid Redux unless absolutely necessary
 
 ## API Layer
-- Client-side API calls only
-- No server-side code yet
-- Add Nitro server layer when needed
+- Server-side code lives in `netlify/functions/` (Netlify Functions)
+- The built-in AI goes through `/api/chat` and Netlify AI Gateway: no API keys in the code
+- User-supplied provider keys are used client-side only
+- The assistant persona is defined once in `src/services/jarvisPersona.ts`
 
 ## Version Control
 - Follow standard Git workflows

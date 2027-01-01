@@ -1,15 +1,19 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Mic, MicOff, Volume2, VolumeX, Send, Menu, Settings, Zap } from 'lucide-react';
 import { SettingsPanel } from './components/SettingsPanel';
-import { AIService } from './services/aiService';
+import { MessageContent } from './components/MessageContent';
+import { AIService, AIServiceError } from './services/aiService';
+import { GREETING } from './services/jarvisPersona';
+import { toSpeechText } from './services/speechText';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { Message, AppSettings } from './types';
 
 const defaultSettings: AppSettings = {
+  version: 2,
   audioEnabled: true,
-  aiProvider: 'local',
+  aiProvider: 'netlify',
   localAdvanced: {
-    name: 'Local (Advance)',
+    name: 'Locale (avanzato)',
     apiKey: '',
     model: 'llama3.2',
     enabled: false,
@@ -52,15 +56,23 @@ const defaultSettings: AppSettings = {
   }
 };
 
+const createMessage = (text: string, isUser: boolean): Message => ({
+  id: crypto.randomUUID(),
+  text,
+  isUser,
+  timestamp: new Date()
+});
+
+// Prefer a male Italian voice where the device offers one
+const MALE_ITALIAN_VOICES = ['luca', 'cosimo', 'diego', 'giuseppe', 'rocko', 'reed', 'eddy'];
+
+function pickItalianVoice(): SpeechSynthesisVoice | undefined {
+  const voices = speechSynthesis.getVoices().filter(voice => voice.lang.toLowerCase().startsWith('it'));
+  return voices.find(voice => MALE_ITALIAN_VOICES.some(name => voice.name.toLowerCase().includes(name))) ?? voices[0];
+}
+
 function App() {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      text: 'Good day, sir. Jarvis at your service. How may I assist you today?',
-      isUser: false,
-      timestamp: new Date()
-    }
-  ]);
+  const [messages, setMessages] = useState<Message[]>(() => [createMessage(GREETING, false)]);
   const [inputText, setInputText] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -118,7 +130,7 @@ function App() {
       
       recognitionInstance.continuous = false;
       recognitionInstance.interimResults = false;
-      recognitionInstance.lang = 'en-US';
+      recognitionInstance.lang = 'it-IT';
 
       recognitionInstance.onstart = () => {
         setIsListening(true);
@@ -132,7 +144,7 @@ function App() {
         setInputText(transcript);
         setIsListening(false);
         setTimeout(() => {
-          handleSendMessage(transcript);
+          void sendMessageRef.current(transcript);
         }, 500);
       };
 
@@ -169,30 +181,14 @@ function App() {
       
       speechSynthesis.cancel();
       
-      const utterance = new SpeechSynthesisUtterance(text);
-      
-      const setVoice = () => {
-        const voices = speechSynthesis.getVoices();
-        const britishVoice = voices.find(voice => 
-          voice.lang.includes('en-GB') || 
-          voice.name.toLowerCase().includes('british') ||
-          voice.name.toLowerCase().includes('daniel') ||
-          voice.name.toLowerCase().includes('arthur') ||
-          voice.name.toLowerCase().includes('male')
-        );
-        
-        if (britishVoice) {
-          utterance.voice = britishVoice;
-        }
-      };
-
-      if (speechSynthesis.getVoices().length > 0) {
-        setVoice();
-      } else {
-        speechSynthesis.onvoiceschanged = setVoice;
+      const utterance = new SpeechSynthesisUtterance(toSpeechText(text));
+      utterance.lang = 'it-IT';
+      const voice = pickItalianVoice();
+      if (voice) {
+        utterance.voice = voice;
       }
-      
-      utterance.rate = 0.9;
+
+      utterance.rate = 1;
       utterance.pitch = 1;
       utterance.volume = 0.8;
       
@@ -212,53 +208,50 @@ function App() {
     const text = messageText || inputText;
     if (!text.trim() || isProcessing) return;
 
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      text: text,
-      isUser: true,
-      timestamp: new Date()
-    };
-
-    setMessages(prev => [...prev, userMessage]);
+    setMessages(prev => [...prev, createMessage(text, true)]);
+    setInputText('');
+    inputRef.current?.blur();
     setIsProcessing(true);
 
     if ('vibrate' in navigator) {
       navigator.vibrate(30);
     }
 
-    try {
-      const responseText = await aiServiceRef.current.generateResponse(text);
-      
-      // Vary response delay to feel more natural
-      const delay = Math.random() * 1000 + 500; // 500-1500ms delay
-      setTimeout(() => {
-        const aiMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          text: responseText,
-          isUser: false,
-          timestamp: new Date()
-        };
+    // The reply appears with its first fragment and grows while it is being written
+    const reply = createMessage('', false);
+    const showReply = (replyText: string) => {
+      setMessages(prev =>
+        prev.some(message => message.id === reply.id)
+          ? prev.map(message => (message.id === reply.id ? { ...message, text: replyText } : message))
+          : [...prev, { ...reply, text: replyText, timestamp: new Date() }]
+      );
+    };
 
-        setMessages(prev => [...prev, aiMessage]);
-        speak(responseText);
-        setIsProcessing(false);
-      }, delay);
+    try {
+      const responseText = await aiServiceRef.current.generateResponse(text, showReply);
+      showReply(responseText);
+      speak(responseText);
     } catch (error) {
       console.error('Error generating response:', error);
-      const errorMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        text: 'I apologize, sir. I encountered a technical difficulty. Please try again.',
-        isUser: false,
-        timestamp: new Date()
-      };
-      
-      setMessages(prev => [...prev, errorMessage]);
+      const errorText = error instanceof AIServiceError
+        ? error.message
+        : 'Le chiedo scusa, Signore: ho riscontrato una difficoltà tecnica. La prego di riprovare.';
+      setMessages(prev => [...prev, createMessage(errorText, false)]);
+    } finally {
       setIsProcessing(false);
     }
-
-    setInputText('');
-    inputRef.current?.blur();
   }, [inputText, isProcessing, speak]);
+
+  // Speech recognition is set up once: the ref gives it the current handler
+  const sendMessageRef = useRef(handleSendMessage);
+  useEffect(() => {
+    sendMessageRef.current = handleSendMessage;
+  }, [handleSendMessage]);
+
+  const clearConversation = () => {
+    aiServiceRef.current.clearConversationHistory();
+    setMessages([createMessage(GREETING, false)]);
+  };
 
   const startListening = useCallback(() => {
     if (recognition && !isListening) {
@@ -293,22 +286,24 @@ function App() {
 
   const getProviderStatus = () => {
     switch (settings.aiProvider) {
+      case 'netlify':
+        return 'IA integrata';
       case 'localAdvanced':
         return settings.localAdvanced.enabled && settings.localAdvanced.model.trim() && settings.aiProvider === 'localAdvanced'
-          ? `Local (Advance) ${settings.localAdvanced.model}`
-          : 'Local (Advance) (Not Configured)';
+          ? `Locale (avanzato) ${settings.localAdvanced.model}`
+          : 'Locale (avanzato) (non configurato)';
       case 'openai':
-        return settings.openai.enabled && settings.openai.apiKey ? `OpenAI ${settings.openai.model}` : 'OpenAI (Not Configured)';
+        return settings.openai.enabled && settings.openai.apiKey ? `OpenAI ${settings.openai.model}` : 'OpenAI (non configurato)';
       case 'deepseek':
-        return settings.deepseek.enabled && settings.deepseek.apiKey ? `DeepSeek ${settings.deepseek.model}` : 'DeepSeek (Not Configured)';
+        return settings.deepseek.enabled && settings.deepseek.apiKey ? `DeepSeek ${settings.deepseek.model}` : 'DeepSeek (non configurato)';
       case 'google':
-        return settings.google.enabled && settings.google.apiKey ? `Google ${settings.google.model}` : 'Google AI (Not Configured)';
+        return settings.google.enabled && settings.google.apiKey ? `Google ${settings.google.model}` : 'Google AI (non configurato)';
       case 'openrouter':
-        return settings.openrouter.enabled && settings.openrouter.apiKey && settings.openrouter.apiKey.trim() ? `OpenRouter ${settings.openrouter.model}` : 'OpenRouter (Not Configured)';
+        return settings.openrouter.enabled && settings.openrouter.apiKey && settings.openrouter.apiKey.trim() ? `OpenRouter ${settings.openrouter.model}` : 'OpenRouter (non configurato)';
       case 'nvidia':
-        return settings.nvidia.enabled && settings.nvidia.apiKey.trim() ? `NVIDIA ${settings.nvidia.model}` : 'NVIDIA (Not Configured)';
+        return settings.nvidia.enabled && settings.nvidia.apiKey.trim() ? `NVIDIA ${settings.nvidia.model}` : 'NVIDIA (non configurato)';
       default:
-        return 'Local AI';
+        return 'Locale (base)';
     }
   };
 
@@ -327,7 +322,7 @@ function App() {
       case 'nvidia':
         return (settings.nvidia.enabled && settings.nvidia.apiKey.trim()) ? 'text-green-400' : 'text-yellow-400';
       default:
-        return 'text-green-400'; // Local is always "configured"
+        return 'text-green-400'; // Built-in AI and basic local mode are always "configured"
     }
   };
 
@@ -350,25 +345,28 @@ function App() {
             <div>
               <h1 className="text-xl font-bold text-jarvis-blue">JARVIS</h1>
               <p className={`text-xs ${getProviderColor()}`}>
-                {isProcessing ? 'Processing...' : isSpeaking ? 'Speaking...' : isListening ? 'Listening...' : getProviderStatus()}
+                {isProcessing ? 'Elaborazione...' : isSpeaking ? 'In riproduzione...' : isListening ? 'In ascolto...' : getProviderStatus()}
               </p>
             </div>
           </div>
           <div className="flex items-center space-x-2">
             <button
               onClick={toggleAudio}
+              aria-label={settings.audioEnabled ? 'Disattiva la voce' : 'Attiva la voce'}
               className="p-2 rounded-full bg-jarvis-blue/20 hover:bg-jarvis-blue/30 transition-colors active:scale-95"
             >
               {settings.audioEnabled ? <Volume2 size={20} /> : <VolumeX size={20} />}
             </button>
             <button
               onClick={() => setShowSettings(true)}
+              aria-label="Impostazioni"
               className="p-2 rounded-full bg-jarvis-blue/20 hover:bg-jarvis-blue/30 transition-colors active:scale-95"
             >
               <Settings size={20} />
             </button>
             <button
               onClick={() => setShowMenu(!showMenu)}
+              aria-label="Menu"
               className="p-2 rounded-full bg-jarvis-blue/20 hover:bg-jarvis-blue/30 transition-colors active:scale-95"
             >
               <Menu size={20} />
@@ -391,10 +389,10 @@ function App() {
                 className="w-full text-left p-3 rounded-lg hover:bg-jarvis-blue/20 transition-colors flex items-center space-x-3"
               >
                 <Settings size={20} />
-                <span>AI Settings</span>
+                <span>Impostazioni IA</span>
               </button>
               <div className="flex items-center justify-between p-3">
-                <span>Voice Output</span>
+                <span>Risposta vocale</span>
                 <button
                   onClick={toggleAudio}
                   className={`w-12 h-6 rounded-full transition-colors ${
@@ -407,13 +405,13 @@ function App() {
                 </button>
               </div>
               <div className="flex items-center justify-between p-3">
-                <span>Connection Status</span>
+                <span>Connessione</span>
                 <span className={`text-sm ${isOnline ? 'text-green-400' : 'text-red-400'}`}>
                   {isOnline ? 'Online' : 'Offline'}
                 </span>
               </div>
               <div className="flex items-center justify-between p-3">
-                <span>AI Provider</span>
+                <span>Provider IA</span>
                 <span className={`text-sm ${getProviderColor()}`}>
                   {getProviderStatus()}
                 </span>
@@ -423,7 +421,7 @@ function App() {
               onClick={() => setShowMenu(false)}
               className="w-full mt-6 bg-jarvis-blue text-black py-2 rounded-lg font-medium"
             >
-              Close
+              Chiudi
             </button>
           </div>
         </div>
@@ -434,6 +432,7 @@ function App() {
         <SettingsPanel
           settings={settings}
           onSettingsChange={setSettings}
+          onClearConversation={clearConversation}
           onClose={() => setShowSettings(false)}
         />
       )}
@@ -452,15 +451,15 @@ function App() {
                   : 'bg-jarvis-gray border border-jarvis-blue/30 rounded-bl-md'
               }`}
             >
-              <p className="text-sm leading-relaxed">{message.text}</p>
+              <MessageContent text={message.text} isUser={message.isUser} />
               <p className="text-xs opacity-60 mt-2">
-                {message.timestamp.toLocaleTimeString()}
+                {message.timestamp.toLocaleTimeString('it-IT')}
               </p>
             </div>
           </div>
         ))}
         
-        {isProcessing && (
+        {isProcessing && messages[messages.length - 1]?.isUser && (
           <div className="flex justify-start">
             <div className="bg-jarvis-gray border border-jarvis-blue/30 rounded-2xl rounded-bl-md p-4">
               <div className="flex space-x-1">
@@ -503,6 +502,7 @@ function App() {
         <div className="flex items-center space-x-3">
           <button
             onClick={startListening}
+            aria-label="Parla"
             disabled={isListening || !recognition || isProcessing}
             className={`p-4 rounded-full transition-all active:scale-95 ${
               isListening
@@ -520,12 +520,13 @@ function App() {
             onChange={(e) => setInputText(e.target.value)}
             onKeyPress={handleKeyPress}
             disabled={isProcessing}
-            placeholder="Speak or type your message..."
+            placeholder="Parli o scriva, Signore..."
             className="flex-1 bg-black/50 border border-jarvis-blue/30 rounded-2xl px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:border-jarvis-blue focus:ring-2 focus:ring-jarvis-blue/20 disabled:opacity-50"
           />
           
           <button
             onClick={() => handleSendMessage()}
+            aria-label="Invia"
             disabled={!inputText.trim() || isProcessing}
             className="p-4 rounded-full bg-jarvis-blue/20 hover:bg-jarvis-blue/30 disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
           >
